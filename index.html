@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Resource Allocation Dashboard</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <!-- Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-mode">
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar glass-panel">
+            <div class="logo">
+                <i class="ph-fill ph-globe-hemisphere-west"></i>
+                <h2>ImpactNode</h2>
+            </div>
+            
+            <nav id="main-nav">
+                <a href="#" class="nav-item active" data-section="dashboard"><i class="ph ph-squares-four"></i> Dashboard</a>
+                <a href="#" class="nav-item" data-section="heatmap"><i class="ph ph-map-pin"></i> Need Heatmap</a>
+                <a href="#" class="nav-item" data-section="volunteers"><i class="ph ph-users"></i> Volunteers</a>
+                <a href="#" class="nav-item" data-section="portal" id="nav-portal"><i class="ph ph-user-circle"></i> Volunteer Portal</a>
+                <a href="#" class="nav-item" data-section="alerts"><i class="ph ph-bell-ringing"></i> Alerts <span class="badge" id="alerts-badge">3</span></a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="user-profile" id="user-profile-btn" style="cursor: pointer;" title="Click to Logout">
+                    <img id="user-avatar" src="https://ui-avatars.com/api/?name=User&background=random" alt="User">
+                    <div>
+                        <p class="name" id="user-name">Not Logged In</p>
+                        <p class="role" id="user-role-label">System</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="topbar glass-panel">
+                <div class="search-bar">
+                    <i class="ph ph-magnifying-glass"></i>
+                    <input type="text" placeholder="Search tasks, volunteers, or regions...">
+                </div>
+                <div class="topbar-actions">
+                    <button class="btn btn-primary" id="btn-simulate-ingestion">
+                        <i class="ph ph-upload-simple"></i> Simulate Data Ingestion
+                    </button>
+                    <button class="btn btn-icon theme-toggle"><i class="ph ph-sun"></i></button>
+                </div>
+            </header>
+
+            <div class="dashboard-grid section" id="section-dashboard">
+                <!-- KPI Cards -->
+                <div class="kpi-cards">
+                    <div class="card kpi-card glass-panel">
+                        <div class="kpi-icon urgency-high"><i class="ph ph-warning-circle"></i></div>
+                        <div class="kpi-info">
+                            <h3>High Urgency Needs</h3>
+                            <p class="kpi-value" id="kpi-high-urgency">12</p>
+                        </div>
+                    </div>
+                    <div class="card kpi-card glass-panel">
+                        <div class="kpi-icon urgency-medium"><i class="ph ph-users-three"></i></div>
+                        <div class="kpi-info">
+                            <h3>Active Volunteers</h3>
+                            <p class="kpi-value" id="kpi-active-volunteers">48</p>
+                        </div>
+                    </div>
+                    <div class="card kpi-card glass-panel">
+                        <div class="kpi-icon urgency-low"><i class="ph ph-check-circle"></i></div>
+                        <div class="kpi-info">
+                            <h3>Tasks Resolved</h3>
+                            <p class="kpi-value" id="kpi-resolved">156</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map Section -->
+                <div class="map-section card glass-panel">
+                    <div class="card-header">
+                        <h3>Live Need Heatmap</h3>
+                        <div class="map-filters">
+                            <span class="legend-item"><span class="dot red"></span> High</span>
+                            <span class="legend-item"><span class="dot yellow"></span> Medium</span>
+                            <span class="legend-item"><span class="dot green"></span> Low</span>
+                        </div>
+                    </div>
+                    <div id="map" class="map-container"></div>
+                </div>
+
+                <!-- Tasks and Matching Section -->
+                <div class="split-view">
+                    <!-- Tasks List -->
+                    <div class="tasks-section card glass-panel">
+                        <div class="card-header">
+                            <h3>Pending Tasks</h3>
+                            <button class="btn btn-sm btn-ghost" id="refresh-tasks"><i class="ph ph-arrows-clockwise"></i></button>
+                        </div>
+                        <div class="task-list" id="task-list">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- AI Matching Panel -->
+                    <div class="matching-section card glass-panel">
+                        <div class="card-header">
+                            <h3><i class="ph ph-magic-wand"></i> Smart Matching Engine</h3>
+                            <span class="status-indicator">Ready</span>
+                        </div>
+                        <div class="matching-content" id="matching-panel">
+                            <div class="empty-state">
+                                <i class="ph ph-robot"></i>
+                                <p>Select a task from the list to see AI-powered volunteer matches.</p>
+                            </div>
+                            <!-- Dynamic Matching Content -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- New Section: Volunteers -->
+            <div class="section hidden" id="section-volunteers">
+                <div class="card glass-panel" style="padding: 24px;">
+                    <div class="card-header" style="border: none; padding-left: 0;">
+                        <h2>Volunteer Directory</h2>
+                        <button class="btn btn-primary" id="btn-add-volunteer-modal"><i class="ph ph-user-plus"></i> Add Volunteer</button>
+                    </div>
+                    <div class="volunteer-grid" id="volunteer-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px;">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- New Section: Volunteer Portal -->
+            <div class="section hidden" id="section-portal">
+                <div class="card glass-panel" style="padding: 24px; max-width: 600px; margin: 0 auto;">
+                    <div class="card-header" style="border: none; padding-left: 0;">
+                        <h2>My Assignments</h2>
+                        <div class="status-indicator" id="vol-status-text">Active</div>
+                    </div>
+                    <div id="volunteer-active-task" style="margin-top: 20px;">
+                        <div class="empty-state">
+                            <i class="ph ph-clipboard-text"></i>
+                            <p>No active assignments. Waiting for admin dispatch...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- New Section: Alerts -->
+            <div class="section hidden" id="section-alerts">
+                <div class="card glass-panel" style="padding: 24px;">
+                    <div class="card-header" style="border: none; padding-left: 0;">
+                        <h2>Emergency Alerts</h2>
+                    </div>
+                    <div class="alert-list" style="display: flex; flex-direction: column; gap: 12px; margin-top: 20px;">
+                        <div class="task-item" style="border-left: 4px solid var(--urgency-high);">
+                            <div class="task-header">
+                                <h4 class="task-title">Flash Flood Warning - Zone A</h4>
+                                <span class="urgency-badge high">Critical</span>
+                            </div>
+                            <p>Immediate evacuation needed in low-lying coastal regions.</p>
+                        </div>
+                        <div class="task-item" style="border-left: 4px solid var(--urgency-medium);">
+                            <div class="task-header">
+                                <h4 class="task-title">Medical Supply Shortage</h4>
+                                <span class="urgency-badge medium">High</span>
+                            </div>
+                            <p>Primary Health Center in Sector 4 is running low on insulin.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- New Section: Heatmap (Full Screen) -->
+            <div class="section hidden" id="section-heatmap" style="height: 100%;">
+                <div class="card glass-panel" style="height: 100%; display: flex; flex-direction: column; padding: 0; overflow: hidden;">
+                    <div class="card-header" style="padding: 16px 24px;">
+                        <h2>Global Need Heatmap</h2>
+                        <div class="map-filters">
+                            <span class="legend-item"><span class="dot red"></span> Critical</span>
+                            <span class="legend-item"><span class="dot yellow"></span> High</span>
+                            <span class="legend-item"><span class="dot green"></span> Stable</span>
+                        </div>
+                    </div>
+                    <div id="heatmap-container" style="flex: 1; width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- New Section: Settings -->
+            <div class="section hidden" id="section-settings">
+                <div class="card glass-panel" style="padding: 24px;">
+                    <div class="card-header" style="border: none; padding-left: 0; margin-bottom: 24px;">
+                        <h2>Account Settings</h2>
+                    </div>
+                    <div class="settings-grid" style="display: flex; flex-direction: column; gap: 24px;">
+                        <div class="settings-group">
+                            <h4 style="margin-bottom: 12px; color: var(--primary);">Profile Information</h4>
+                            <div class="input-wrapper" style="margin-bottom: 12px;">
+                                <input type="text" value="NGO Admin" placeholder="Full Name">
+                            </div>
+                            <div class="input-wrapper">
+                                <input type="email" value="admin@impactnode.org" placeholder="Email Address">
+                            </div>
+                        </div>
+                        <div class="settings-group">
+                            <h4 style="margin-bottom: 12px; color: var(--primary);">System Preferences</h4>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px;">
+                                <span>Dark Mode</span>
+                                <button class="btn btn-sm btn-primary">Enabled</button>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; margin-top: 8px;">
+                                <span>Auto-Matching Engine</span>
+                                <button class="btn btn-sm btn-primary">Active</button>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" onclick="alert('Settings saved successfully!')">Save Changes</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Chatbot Sidebar (Collapsible) -->
+        <aside class="chatbot-sidebar glass-panel" id="chatbot-sidebar">
+            <div class="chat-header">
+                <h3><i class="ph-fill ph-sparkle"></i> Gemini Assistant</h3>
+                <button class="btn btn-icon" id="toggle-chat"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="message ai">
+                    Hello! I'm your AI assistant powered by Gemini. You can ask me to summarize current needs, find volunteers with specific skills, or analyze urgency trends.
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <div class="input-wrapper">
+                    <input type="password" id="gemini-api-key" value="AIzaSyAokE-FTypIPck9Q0a2neN0laZ1Trgv9HA" placeholder="Enter Gemini API Key..." class="api-key-input">
+                </div>
+                <div class="input-wrapper chat-bar">
+                    <input type="text" id="chat-input" placeholder="Ask about resources, tasks...">
+                    <button class="btn btn-icon btn-primary" id="send-chat"><i class="ph ph-paper-plane-right"></i></button>
+                </div>
+            </div>
+        </aside>
+        
+        <button class="fab-chat" id="fab-chat">
+            <i class="ph-fill ph-chat-teardrop-text"></i>
+        </button>
+    </div>
+
+    <!-- Modals (Hidden by default, triggered only by buttons) -->
+    <div id="modal-overlay" class="modal-overlay hidden">
+        <!-- Add Volunteer Modal -->
+        <div id="modal-add-volunteer" class="modal glass-panel hidden">
+            <div class="card-header">
+                <h3>Register New Volunteer</h3>
+                <button class="btn btn-icon close-modal"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+                <div class="input-wrapper"><input type="text" id="new-vol-name" placeholder="Full Name"></div>
+                <div class="input-wrapper"><input type="text" id="new-vol-skills" placeholder="Skills (comma separated)"></div>
+                <div class="input-wrapper"><input type="text" id="new-vol-lat" placeholder="Latitude (e.g. 13.05)"></div>
+                <div class="input-wrapper"><input type="text" id="new-vol-lng" placeholder="Longitude (e.g. 80.25)"></div>
+                <button class="btn btn-primary" id="btn-save-volunteer">Save Volunteer</button>
+            </div>
+        </div>
+
+        <!-- Strict Login Modal -->
+        <div id="modal-login" class="modal glass-panel">
+            <div class="card-header" style="justify-content: center;">
+                <h3>System Login</h3>
+            </div>
+            <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 24px; align-items: center;">
+                
+                <div style="width: 100%; border-bottom: 1px solid var(--border-glass); padding-bottom: 24px; text-align: center;">
+                    <h4 style="margin-bottom: 12px;">Administrator Access</h4>
+                    <button class="btn btn-primary" style="width: 100%;" onclick="loginAsAdmin()">Login as Administrator</button>
+                </div>
+
+                <div style="width: 100%; text-align: center;">
+                    <h4 style="margin-bottom: 12px;">Volunteer Access</h4>
+                    <div class="input-wrapper" style="margin-bottom: 12px;">
+                        <select id="login-volunteer-select" style="width: 100%; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-glass); padding: 12px; border-radius: 8px; font-family: 'Inter', sans-serif;">
+                            <option value="">No volunteers registered</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" style="background: #a855f7; width: 100%;" onclick="loginAsVolunteer()">Login as Volunteer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script type="module" src="app.js"></script>
+</body>
+</html>
